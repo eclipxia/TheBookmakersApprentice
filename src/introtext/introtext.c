@@ -208,39 +208,6 @@ void LTexture::destroy()
     mHeight = 0;
 }
 
-/* This function runs once at startup. */
-SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
-{
-    SDL_SetAppMetadata("Example Renderer Clear", "1.0", "com.example.renderer-clear");
-
-    // Initialize SDL
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    if (!SDL_CreateWindowAndRenderer("The Bookmaker's Apprentice", 640, 480, SDL_WINDOW_RESIZABLE, &window, &gRenderer)) {
-        SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    if (TTF_Init() == false) 
-    {
-        SDL_Log("SDL_ttf could not initialize! SDL_ttf error: %s\n", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    // Load text
-    if (loadMedia () == false)
-    {
-        SDL_Log("Unable to load media!\n");
-    }
-
-    SDL_SetRenderLogicalPresentation(gRenderer, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
-
-    return SDL_APP_CONTINUE;  /* carry on with the program! */
-}
-
 bool loadMedia()
 {
     //File loading flag
@@ -248,14 +215,13 @@ bool loadMedia()
 
     //Load scene font
     std::string fontPath{ "../../fonts/PressStart2P-Regular.ttf" };
-    if( gFont = TTF_OpenFont( fontPath.c_str(), 28 ); gFont == nullptr )
+    if( gFont = TTF_OpenFont( fontPath.c_str(), 14 ); gFont == nullptr )
     {
         SDL_Log( "Could not load %s! SDL_ttf Error: %s\n", fontPath.c_str(), SDL_GetError() );
         success = false;
-    }
+    } 
     else
     {
-        SDL_Log("Loaded font!");
         //Load text
         SDL_Color textColor{ 0x00, 0x00, 0x00, 0xFF };
         if( gTextTexture.loadFromRenderedText( "The quick brown fox jumps over the lazy dog", textColor ) == false )
@@ -285,6 +251,39 @@ void close()
     //Quit SDL subsystems
     TTF_Quit();
     SDL_Quit();
+}
+
+/* This function runs once at startup. */
+SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
+{
+    SDL_SetAppMetadata("Example Renderer Clear", "1.0", "com.example.renderer-clear");
+
+    // Initialize SDL
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+
+    if (!SDL_CreateWindowAndRenderer("The Bookmaker's Apprentice", 640, 480, SDL_WINDOW_RESIZABLE, &window, &gRenderer)) {
+        SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+
+    if (TTF_Init() == false) 
+    {
+        SDL_Log("SDL_ttf could not initialize! SDL_ttf error: %s\n", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+
+    // Load text 
+    if (loadMedia () == false)
+    {
+        SDL_Log("Unable to load media!\n");
+    }
+
+    SDL_SetRenderLogicalPresentation(gRenderer, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+
+    return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
 
 /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
@@ -322,4 +321,21 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
     /* SDL will clean up the window/renderer for us. */
+    
+    //Clean up textures
+    gTextTexture.destroy();
+    
+    //Free font
+    TTF_CloseFont( gFont );
+    gFont = nullptr;
+
+    //Destroy window
+    SDL_DestroyRenderer( gRenderer );
+    gRenderer = nullptr;
+    SDL_DestroyWindow( window );
+    window = nullptr;
+
+    //Quit SDL subsystems
+    TTF_Quit();
+    SDL_Quit();
 }
