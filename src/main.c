@@ -7,6 +7,7 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 #include <SDL3_ttf/SDL_ttf.h>
+#include <editbox.h>
 
 /* We will use this renderer to draw into this window every frame. */
 static SDL_Window *window = NULL;
@@ -35,11 +36,11 @@ char text_input[1024] = { 0 };
 const SDL_FRect textfield = { HEIGHT / 2, WIDTH / 2, HEIGHT / 4, WIDTH / 4 };
 SDL_Rect area = { textfield.x, textfield.y, textfield.w, textfield.h };
 int cursor = 0;
+int i = 0;
 
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
-    SDL_SetTextInputArea(window, &area, cursor);
     SDL_StartTextInput(window);
     /* Create the window and the logical presentation 8 */
     if (!SDL_CreateWindowAndRenderer("The Bookmaker's Apprentice", WIDTH, HEIGHT, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
@@ -85,18 +86,32 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     }
     TTF_SetTextColor(text, 255, 255, 255, SDL_ALPHA_OPAQUE);
 
+    // SDL_SetTextInputArea(window, &area, cursor);
+
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
 
 /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
-
-    /*
-    if (event->type == SDL_EVENT_QUIT) {
-        return SDL_APP_SUCCESS; 
+    // User has pressed a key?
+    if (event->type == SDL_EVENT_KEY_DOWN) {
+        // The key pressed was Escape or Return?
+        if (event->key.key == SDLK_ESCAPE || event->key.key == SDLK_RETURN) {
+            SDL_StopTextInput(window);
+            text_input_complete = true;
+        }
+        text_input[i] = SDL_GetKeyFromScancode(event->key.scancode, event->key.mod, false);
+        ++i;
+        SDL_Log("text_input %s", text_input);
+        // Handle arrow keys, etc.
+    } else if (event->type == SDL_EVENT_TEXT_INPUT) {
+        SDL_strlcat(text_input, event->text.text, sizeof(text_input));
     }
-    */
+    SDL_SetTextInputArea(window, &area, cursor);
+
+    if (event->type == SDL_EVENT_QUIT)
+        return SDL_APP_SUCCESS;
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -104,34 +119,6 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 /* This function runs once per frame, and is the heart of the program. */
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
-    int i = 0;
-    while (!text_input_complete) {
-        SDL_Event e;
-        while (SDL_PollEvent(&e)) {
-            // User has pressed a key?
-            if (e.type == SDL_EVENT_KEY_DOWN) {
-                SDL_Log("Presed a key\n");
-                // The key pressed was Escape or Return?
-                if (e.key.key == SDLK_ESCAPE || e.key.key == SDLK_RETURN) {
-                    SDL_StopTextInput(window);
-                    text_input_complete = true;
-                }
-                /*
-                text_input[i] = SDL_GetKeyFromScancode(e.key.scancode, e.key.mod, false);
-                ++i;
-                SDL_Log("text_input %s", text_input);
-                */
-                // Handle arrow keys, etc.
-            } else if (e.type == SDL_EVENT_TEXT_INPUT) {
-                SDL_strlcat(text_input, e.text.text, sizeof(text_input));
-            }
-            // Render the text, adjusting cursor to the offset in pixels from the left edge of the textfield
-            // TTF_SetTextString(text, text_input, 0);
-
-            // Update the text input area, adjusting the cusor so IME UI shows up at the correct location.
-        }
-        SDL_SetTextInputArea(window, &area, cursor);
-    }
     int w = 0, h = 0;
     int text_w = 0, text_h = 0;
     float x, y;
@@ -142,7 +129,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     /* clear the window to the draw color. */
     SDL_RenderClear(renderer);
 
-    /* Center the text and scale it up */
+    /*
     SDL_GetRenderOutputSize(renderer, &w, &h);
     SDL_SetRenderScale(renderer, scale, scale);
     TTF_GetTextSize(text, &text_w, &text_h);
@@ -150,19 +137,11 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     x = ((w / scale) - text_w) / 2;
     y = ((h / scale) - text_h) / 2;
 
-    /* Draw the text */
     SDL_SetRenderDrawColor(renderer, 0xFF, 0xFF, 0xFF, 255);
     
-    /*
-    if (pressed == false) {
-        TTF_SetTextString(text, introText, shown);
-    }
-    else {
-        TTF_SetTextString(text, welcomeText, 0);
-    }
-    */
-
     TTF_DrawRendererText(text, x, y);
+    */
+    
     SDL_RenderPresent(renderer);
     
     return SDL_APP_CONTINUE;  /* carry on with the program! */
