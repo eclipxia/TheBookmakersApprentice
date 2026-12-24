@@ -19,20 +19,35 @@ extern unsigned char tiny_ttf[];
 extern unsigned int tiny_ttf_len;
 
 char introText[] = "Wake up...\nWake up...\n";
+char welcomeText[] = "What's your name?\n";
 size_t shown;
-Uint64 lastTick = 0;
-const Uint64 msPerChar = 100;
+
+// Whether or not the player pressed the button
+bool pressed = false;
+
+// Window size constants
+const int WIDTH = 1280;
+const int HEIGHT = 960;
+
+// Text Input 
+bool text_input_complete = false;
+char text_input[1024] = { 0 };
+const SDL_FRect textfield = { HEIGHT / 2, WIDTH / 2, HEIGHT / 4, WIDTH / 4 };
+SDL_Rect area = { textfield.x, textfield.y, textfield.w, textfield.h };
+int cursor = 0;
 
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
+    SDL_SetTextInputArea(window, &area, cursor);
+    SDL_StartTextInput(window);
     /* Create the window and the logical presentation 8 */
-    if (!SDL_CreateWindowAndRenderer("The Bookmaker's Apprentice", 640, 480, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
+    if (!SDL_CreateWindowAndRenderer("The Bookmaker's Apprentice", WIDTH, HEIGHT, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
         SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
 
-    SDL_SetRenderLogicalPresentation(renderer, 640, 480, SDL_LOGICAL_PRESENTATION_LETTERBOX);
+    SDL_SetRenderLogicalPresentation(renderer, WIDTH, HEIGHT, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 
     SDL_SetAppMetadata("The Bookmaker's Apprentice", "0.1", "com.thebookmakersapprentice");
 
@@ -49,7 +64,7 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
     }
 
     /* Open the font */
-    font = TTF_OpenFont("../fonts/PressStart2P-Regular.ttf", 14.0);
+    font = TTF_OpenFont("../fonts/PressStart2P-Regular.ttf", 12.0);
     if (!font) {
         SDL_Log("Couldn't open font: %s\n", SDL_GetError());
         return SDL_APP_FAILURE;
@@ -76,14 +91,12 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
-    if (event->type == SDL_EVENT_QUIT) {
-        return SDL_APP_SUCCESS;  /* end the program, reporting success to the OS. */
-    }
 
-    // Checks for any keyboard input (digital)
-    if(event->type == SDL_EVENT_KEY_DOWN) {
-        SDL_Log("%d was pressed", event->key.key);
+    /*
+    if (event->type == SDL_EVENT_QUIT) {
+        return SDL_APP_SUCCESS; 
     }
+    */
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -91,7 +104,34 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 /* This function runs once per frame, and is the heart of the program. */
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
-    Uint64 now = SDL_GetTicks();
+    int i = 0;
+    while (!text_input_complete) {
+        SDL_Event e;
+        while (SDL_PollEvent(&e)) {
+            // User has pressed a key?
+            if (e.type == SDL_EVENT_KEY_DOWN) {
+                SDL_Log("Presed a key\n");
+                // The key pressed was Escape or Return?
+                if (e.key.key == SDLK_ESCAPE || e.key.key == SDLK_RETURN) {
+                    SDL_StopTextInput(window);
+                    text_input_complete = true;
+                }
+                /*
+                text_input[i] = SDL_GetKeyFromScancode(e.key.scancode, e.key.mod, false);
+                ++i;
+                SDL_Log("text_input %s", text_input);
+                */
+                // Handle arrow keys, etc.
+            } else if (e.type == SDL_EVENT_TEXT_INPUT) {
+                SDL_strlcat(text_input, e.text.text, sizeof(text_input));
+            }
+            // Render the text, adjusting cursor to the offset in pixels from the left edge of the textfield
+            // TTF_SetTextString(text, text_input, 0);
+
+            // Update the text input area, adjusting the cusor so IME UI shows up at the correct location.
+        }
+        SDL_SetTextInputArea(window, &area, cursor);
+    }
     int w = 0, h = 0;
     int text_w = 0, text_h = 0;
     float x, y;
@@ -112,11 +152,16 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 
     /* Draw the text */
     SDL_SetRenderDrawColor(renderer, 0xFF, 0xFF, 0xFF, 255);
-    if (shown < strlen(introText) && now - lastTick >= msPerChar) { 
-        ++shown;
-        lastTick = now;
+    
+    /*
+    if (pressed == false) {
         TTF_SetTextString(text, introText, shown);
     }
+    else {
+        TTF_SetTextString(text, welcomeText, 0);
+    }
+    */
+
     TTF_DrawRendererText(text, x, y);
     SDL_RenderPresent(renderer);
     
