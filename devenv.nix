@@ -1,11 +1,5 @@
-{ pkgs, inputs, ... }:
+{ pkgs, lib, ... }:
 
-let
-  # nixGL supplies GPU drivers to Nix-built programs on non-NixOS Linux.
-  nixGL = "github:nix-community/nixGL/4306ae1d15adf3d386f1462b330d4f2648404711";
-  # Build it from the same nixpkgs as this shell, so the drivers match its glibc.
-  nixpkgs = "github:cachix/devenv-nixpkgs/${inputs.nixpkgs.rev}";
-in
 {
   # https://devenv.sh/languages/
   languages.c.enable = true;
@@ -17,6 +11,14 @@ in
     pkgs.sdl3-ttf
   ];
 
+  # Render on the CPU through X11/XWayland. Nix-built programs cannot load the
+  # GPU drivers of non-NixOS distros, and this needs none.
+  env = lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
+    SDL_VIDEO_DRIVER = "x11";
+    SDL_RENDER_DRIVER = "software";
+    SDL_FRAMEBUFFER_ACCELERATION = "0";
+  };
+
   # https://devenv.sh/scripts/
   scripts.run-game.exec = ''
     set -e
@@ -27,12 +29,6 @@ in
 
     # The game opens ../fonts/ relative to the working directory.
     cd src
-
-    # NixOS and nix-system-graphics provide /run/opengl-driver.
-    if [ "$(uname -s)" != Linux ] || [ -e /run/opengl-driver ]; then
-      exec "$bin" "$@"
-    fi
-    exec nix run --impure ${nixGL} \
-      --override-input nixpkgs ${nixpkgs} -- "$bin" "$@"
+    exec "$bin" "$@"
   '';
 }
