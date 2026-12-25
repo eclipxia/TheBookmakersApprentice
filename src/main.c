@@ -1024,6 +1024,9 @@ bool EditBox_HandleEvent(EditBox *edit, SDL_Event *event)
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
     // Initialize SDL
+    /* Cap the frame rate. Unlimited redraws are slow with software rendering. */
+    SDL_SetHint(SDL_HINT_MAIN_CALLBACK_RATE, "60");
+
     if (!SDL_Init(SDL_INIT_VIDEO)) {
         SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
         return SDL_APP_FAILURE;
