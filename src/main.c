@@ -9,32 +9,73 @@
 #include <SDL3_ttf/SDL_ttf.h>
 #include "editbox.h"
 
-/* We will use this renderer to draw into this window every frame. */
-static SDL_Window *window = NULL;
-static SDL_Renderer *renderer = NULL;
-static TTF_Font *font = NULL;
-static TTF_TextEngine *engine = NULL;
-static TTF_Text *text = NULL;
+SDL_Window *window = NULL;
+SDL_Renderer *renderer = NULL;
+const int CURSOR_BLINK_INTERVAL_MS = 20;
 
-extern unsigned char tiny_ttf[];
-extern unsigned int tiny_ttf_len;
-
-EditBox *editor;
-
-// Whether or not the player pressed the button
-bool pressed = false;
-
-// Window size constants
+// Constants
 const int WIDTH = 1280;
 const int HEIGHT = 960;
 
-const int CURSOR_BLINK_INTERVAL_MS = 20;
+SDL_FRect rect = {
+    WIDTH / 2.0f,   // x
+    HEIGHT / 2.0f,  // y
+    WIDTH / 4.0f,   // w
+    HEIGHT / 4.0f   // h
+};
 
-// Text Input 
-const SDL_FRect textfield = { HEIGHT / 2, WIDTH / 2, HEIGHT / 4, WIDTH / 4 };
-SDL_Rect area = { textfield.x, textfield.y, textfield.w, textfield.h };
-int cursor = 0;
-int i = 0;
+EditBox edit = {0};
+edit.window = window;
+edit.renderer = renderer;
+edit.font = font;
+edit.text = text;
+edit.rect = rect;
+edit.cursor_visible = cursor_visible;
+edit.last_cursor_change = last_cursor_change;
+edit.cursor_rect = cursor_rect;
+
+/* We will use this renderer to draw into this window every frame. */
+static TTF_Font *font = NULL;
+static TTF_TextEngine *engine = NULL;
+static TTF_Text *text = NULL;
+bool cursor_visible = true;
+Uint64 last_cursor_change = 100;
+SDL_FRect cursor_rect = {
+    WIDTH / 2.0f,   // x
+    HEIGHT / 2.0f,  // y
+    WIDTH / 10.0f,  // w
+    HEIGHT / 10.f   // h
+};
+
+/*
+EditBox edit = {
+    window,
+    renderer,
+    font,
+    text,
+    rect,
+    true,
+    // Cursor Support
+    0,
+    0,
+    cursor_visible,
+    last_cursor_change,
+    cursor_rect,
+    // Highlight support
+    true,
+    1,
+    1,
+    // IME Composition
+    0,
+    1,
+    1,
+    1,
+    // IME Candidates
+    text,
+    1,
+    1
+};
+*/
 
 static void DrawText(EditBox *edit, TTF_Text *text, float x, float y)
 {
@@ -1020,7 +1061,6 @@ bool EditBox_HandleEvent(EditBox *edit, SDL_Event *event)
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
-    SDL_StartTextInput(window);
     /* Create the window and the logical presentation 8 */
     if (!SDL_CreateWindowAndRenderer("The Bookmaker's Apprentice", WIDTH, HEIGHT, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
         SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
@@ -1050,28 +1090,16 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
         return SDL_APP_FAILURE;
     }
 
+    SDL_StartTextInput(window);
+
+    EditBox_Create(window, renderer, engine, font, &rect);
+
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
 
 /* This function runs when a new event (mouse input, keypresses, etc) occurs. */
 SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 {
-    // User has pressed a key?
-    if (event->type == SDL_EVENT_KEY_DOWN) {
-        // The key pressed was Escape or Return?
-        if (event->key.key == SDLK_ESCAPE || event->key.key == SDLK_RETURN) {
-            SDL_StopTextInput(window);
-            text_input_complete = true;
-        }
-        text_input[i] = SDL_GetKeyFromScancode(event->key.scancode, event->key.mod, false);
-        ++i;
-        SDL_Log("text_input %s", text_input);
-        // Handle arrow keys, etc.
-    } else if (event->type == SDL_EVENT_TEXT_INPUT) {
-        SDL_strlcat(text_input, event->text.text, sizeof(text_input));
-    }
-    SDL_SetTextInputArea(window, &area, cursor);
-
     if (event->type == SDL_EVENT_QUIT)
         return SDL_APP_SUCCESS;
 
@@ -1091,7 +1119,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     /* clear the window to the draw color. */
     SDL_RenderClear(renderer);
 
-    DrawText(editor, text, WIDTH / 2, HEIGHT / 2);
+    EditBox_Draw(edit);
 
     SDL_RenderPresent(renderer);
     
