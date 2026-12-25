@@ -59,6 +59,8 @@
                     "--set SDL_VIDEO_DRIVER x11"
                     "--set SDL_RENDER_DRIVER software"
                     "--set SDL_FRAMEBUFFER_ACCELERATION 0"
+                    # Unlimited redraws are slow with software rendering.
+                    "--set SDL_MAIN_CALLBACK_RATE 60"
                   ]
                 )
               }

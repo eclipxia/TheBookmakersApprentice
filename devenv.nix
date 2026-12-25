@@ -17,6 +17,8 @@
     SDL_VIDEO_DRIVER = "x11";
     SDL_RENDER_DRIVER = "software";
     SDL_FRAMEBUFFER_ACCELERATION = "0";
+    # Unlimited redraws are slow with software rendering.
+    SDL_MAIN_CALLBACK_RATE = "60";
   };
 
   # https://devenv.sh/scripts/
