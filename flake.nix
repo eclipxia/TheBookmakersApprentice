@@ -51,7 +51,17 @@
             cp -r fonts $share/
             install -Dm755 bookmakers-apprentice $out/libexec/bookmakers-apprentice
             makeWrapper $out/libexec/bookmakers-apprentice $out/bin/bookmakers-apprentice \
-              --chdir $share/src
+              --chdir $share/src ${
+                # Render on the CPU through X11/XWayland. Nix-built programs
+                # cannot load the GPU drivers of non-NixOS distros.
+                lib.optionalString pkgs.stdenv.hostPlatform.isLinux (
+                  lib.concatStringsSep " " [
+                    "--set SDL_VIDEO_DRIVER x11"
+                    "--set SDL_RENDER_DRIVER software"
+                    "--set SDL_FRAMEBUFFER_ACCELERATION 0"
+                  ]
+                )
+              }
             runHook postInstall
           '';
 
