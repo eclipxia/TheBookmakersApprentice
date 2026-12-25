@@ -11,7 +11,8 @@
 
 SDL_Window *window = NULL;
 SDL_Renderer *renderer = NULL;
-const int CURSOR_BLINK_INTERVAL_MS = 20;
+
+const int CURSOR_BLINK_INTERVAL_MS = 500;
 
 // Constants
 const int WIDTH = 1280;
@@ -24,20 +25,10 @@ SDL_FRect rect = {
     HEIGHT / 4.0f   // h
 };
 
-EditBox edit = {0};
-edit.window = window;
-edit.renderer = renderer;
-edit.font = font;
-edit.text = text;
-edit.rect = rect;
-edit.cursor_visible = cursor_visible;
-edit.last_cursor_change = last_cursor_change;
-edit.cursor_rect = cursor_rect;
-
-/* We will use this renderer to draw into this window every frame. */
 static TTF_Font *font = NULL;
 static TTF_TextEngine *engine = NULL;
 static TTF_Text *text = NULL;
+/*
 bool cursor_visible = true;
 Uint64 last_cursor_change = 100;
 SDL_FRect cursor_rect = {
@@ -45,35 +36,6 @@ SDL_FRect cursor_rect = {
     HEIGHT / 2.0f,  // y
     WIDTH / 10.0f,  // w
     HEIGHT / 10.f   // h
-};
-
-/*
-EditBox edit = {
-    window,
-    renderer,
-    font,
-    text,
-    rect,
-    true,
-    // Cursor Support
-    0,
-    0,
-    cursor_visible,
-    last_cursor_change,
-    cursor_rect,
-    // Highlight support
-    true,
-    1,
-    1,
-    // IME Composition
-    0,
-    1,
-    1,
-    1,
-    // IME Candidates
-    text,
-    1,
-    1
 };
 */
 
@@ -1061,6 +1023,12 @@ bool EditBox_HandleEvent(EditBox *edit, SDL_Event *event)
 /* This function runs once at startup. */
 SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 {
+    // Initialize SDL
+    if (!SDL_Init(SDL_INIT_VIDEO)) {
+        SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+
     /* Create the window and the logical presentation 8 */
     if (!SDL_CreateWindowAndRenderer("The Bookmaker's Apprentice", WIDTH, HEIGHT, SDL_WINDOW_RESIZABLE, &window, &renderer)) {
         SDL_Log("Couldn't create window/renderer: %s", SDL_GetError());
@@ -1071,28 +1039,29 @@ SDL_AppResult SDL_AppInit(void **appstate, int argc, char *argv[])
 
     SDL_SetAppMetadata("The Bookmaker's Apprentice", "0.1", "com.thebookmakersapprentice");
 
-    // Initialize SDL
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        SDL_Log("Couldn't initialize SDL: %s", SDL_GetError());
-        return SDL_APP_FAILURE;
-    }
-
-    // Initialize SDL TTF
     if (!TTF_Init()) {
-        SDL_Log("Couldn't initialize SDL_ttf: %s\n", SDL_GetError());
+        SDL_Log("TTF_Init failed: %s", SDL_GetError());
         return SDL_APP_FAILURE;
     }
 
-    /* Open the font */
-    font = TTF_OpenFont("../fonts/PressStart2P-Regular.ttf", 12.0);
+    // Initialize text engine
+    engine = TTF_CreateRendererTextEngine(renderer);
+    if (!engine) {
+        SDL_Log("Create text engine failed: %s", SDL_GetError());
+        return SDL_APP_FAILURE;
+    }
+
+    // Open the font
+    font = TTF_OpenFont("../fonts/PressStart2P-Regular.ttf", 14.0);
     if (!font) {
         SDL_Log("Couldn't open font: %s\n", SDL_GetError());
         return SDL_APP_FAILURE;
     }
 
-    SDL_StartTextInput(window);
-
-    EditBox_Create(window, renderer, engine, font, &rect);
+    EditBox *edit = EditBox_Create(window, renderer, engine, font, &rect);
+    *appstate = edit;
+    EditBox_SetFocus(edit, true);
+    TTF_SetTextColor(edit->text, 255, 255, 255, 255);
 
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
@@ -1103,12 +1072,15 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
     if (event->type == SDL_EVENT_QUIT)
         return SDL_APP_SUCCESS;
 
+    EditBox_HandleEvent((EditBox *)appstate, event);
+
     return SDL_APP_CONTINUE;  /* carry on with the program! */
 }
 
 /* This function runs once per frame, and is the heart of the program. */
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
+    EditBox *edit = (EditBox *)appstate;
     int w = 0, h = 0;
     int text_w = 0, text_h = 0;
     float x, y;
@@ -1119,8 +1091,9 @@ SDL_AppResult SDL_AppIterate(void *appstate)
     /* clear the window to the draw color. */
     SDL_RenderClear(renderer);
 
+    SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
+    SDL_RenderRect(renderer, &edit->rect);
     EditBox_Draw(edit);
-
     SDL_RenderPresent(renderer);
     
     return SDL_APP_CONTINUE;  /* carry on with the program! */
@@ -1129,6 +1102,7 @@ SDL_AppResult SDL_AppIterate(void *appstate)
 /* This function runs once at shutdown. */
 void SDL_AppQuit(void *appstate, SDL_AppResult result)
 {
+    EditBox_Destroy((EditBox *)appstate);
     //Destroy window
     SDL_DestroyRenderer( renderer );
     renderer = nullptr;
