@@ -17,27 +17,18 @@ const int CURSOR_BLINK_INTERVAL_MS = 500;
 // Constants
 const int WIDTH = 1280;
 const int HEIGHT = 960;
+const int RECT_XSIZE = WIDTH / 2;
+const int RECT_YSIZE = HEIGHT / 4;
 
 SDL_FRect rect = {
-    WIDTH / 2.0f,   // x
-    HEIGHT / 2.0f,  // y
-    WIDTH / 4.0f,   // w
-    HEIGHT / 4.0f   // h
+    WIDTH - RECT_XSIZE / 2 - (WIDTH / 2),
+    HEIGHT - RECT_YSIZE / 2 - (HEIGHT / 6),
+    RECT_XSIZE,
+    RECT_YSIZE
 };
 
 static TTF_Font *font = NULL;
 static TTF_TextEngine *engine = NULL;
-static TTF_Text *text = NULL;
-/*
-bool cursor_visible = true;
-Uint64 last_cursor_change = 100;
-SDL_FRect cursor_rect = {
-    WIDTH / 2.0f,   // x
-    HEIGHT / 2.0f,  // y
-    WIDTH / 10.0f,  // w
-    HEIGHT / 10.f   // h
-};
-*/
 
 static void DrawText(EditBox *edit, TTF_Text *text, float x, float y)
 {
@@ -1080,16 +1071,12 @@ SDL_AppResult SDL_AppEvent(void *appstate, SDL_Event *event)
 /* This function runs once per frame, and is the heart of the program. */
 SDL_AppResult SDL_AppIterate(void *appstate)
 {
-    EditBox *edit = (EditBox *)appstate;
-    int w = 0, h = 0;
-    int text_w = 0, text_h = 0;
-    float x, y;
-    const float scale = 4.0f;
-    
     // Fill the background
     SDL_SetRenderDrawColor(renderer, 0x00, 0x00, 0x00, 0xFF);
     /* clear the window to the draw color. */
     SDL_RenderClear(renderer);
+
+    EditBox *edit = (EditBox *)appstate;
 
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
     SDL_RenderRect(renderer, &edit->rect);
